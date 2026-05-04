@@ -1,5 +1,5 @@
-const { EmbedBuilder } = require('discord.js');
-const { BRAND_COLOR, BRAND_NAME } = require('../utils/embeds');
+const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags } = require('discord.js');
+const { BRAND_COLOR, BRAND_NAME, CV2_EPHEMERAL } = require('../utils/embeds');
 
 const TOUR_STEPS = [
   {
@@ -79,47 +79,55 @@ const TOUR_STEPS = [
   }
 ];
 
+function _sep()    { return new SeparatorBuilder(); }
+function _footer(text) { return new TextDisplayBuilder().setContent(`-# ${text}`); }
+
 async function handleHelp(interaction) {
-  const embed = new EmbedBuilder()
-    .setColor(BRAND_COLOR)
-    .setTitle(`${BRAND_NAME} | Command Reference`)
-    .setDescription('All commands require **Manage Server** permission.\nAll mod actions are logged to **#mod-logs**.')
-    .setFooter({ text: `${BRAND_NAME} • Course Hub — GFX Design $400 | Bot Dev $1,000` })
-    .setTimestamp();
+  const c = new ContainerBuilder().setAccentColor(BRAND_COLOR);
+  c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | Command Reference`));
+  c.addTextDisplayComponents(new TextDisplayBuilder().setContent('All commands require **Manage Server** permission.\nAll mod actions are logged to **#mod-logs**.'));
 
   for (const step of TOUR_STEPS) {
-    embed.addFields({ name: step.title, value: step.description });
+    c.addSeparatorComponents(_sep());
+    c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${step.title}\n${step.description}`));
   }
 
-  return interaction.reply({ embeds: [embed], ephemeral: true });
+  c.addSeparatorComponents(_sep());
+  c.addTextDisplayComponents(_footer(`${BRAND_NAME} • Course Hub — GFX Design $400 | Bot Dev $1,000`));
+
+  return interaction.reply({
+    components: [c],
+    flags: CV2_EPHEMERAL
+  });
 }
 
 async function handleTour(interaction) {
+  const firstContainer = new ContainerBuilder().setAccentColor(BRAND_COLOR);
+  firstContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | Interactive Tour`));
+  firstContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    `Welcome to **Course Hub Guard**! Here's a step-by-step walkthrough of every feature.\nThere are **${TOUR_STEPS.length} sections** below.`
+  ));
+  firstContainer.addSeparatorComponents(_sep());
+  firstContainer.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${TOUR_STEPS[0].title}\n${TOUR_STEPS[0].description}`));
+  firstContainer.addSeparatorComponents(_sep());
+  firstContainer.addTextDisplayComponents(_footer(`Page 1 of ${TOUR_STEPS.length} • ${BRAND_NAME}`));
+
   await interaction.reply({
-    embeds: [
-      new EmbedBuilder()
-        .setColor(BRAND_COLOR)
-        .setTitle(`${BRAND_NAME} | Interactive Tour`)
-        .setDescription(`Welcome to **Course Hub Guard**! Here's a step-by-step walkthrough of every feature.\nThere are **${TOUR_STEPS.length} sections** — use the pages below.`)
-        .setFooter({ text: `Page 1 of ${TOUR_STEPS.length} • ${BRAND_NAME}` })
-        .setTimestamp()
-        .addFields({ name: TOUR_STEPS[0].title, value: TOUR_STEPS[0].description })
-    ],
-    ephemeral: true
+    components: [firstContainer],
+    flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
   });
 
-  // Send remaining pages as follow-ups (each ephemeral to the same user)
   for (let i = 1; i < TOUR_STEPS.length; i++) {
+    const c = new ContainerBuilder().setAccentColor(BRAND_COLOR);
+    c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | Tour — Part ${i + 1}`));
+    c.addSeparatorComponents(_sep());
+    c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${TOUR_STEPS[i].title}\n${TOUR_STEPS[i].description}`));
+    c.addSeparatorComponents(_sep());
+    c.addTextDisplayComponents(_footer(`Page ${i + 1} of ${TOUR_STEPS.length} • ${BRAND_NAME}`));
+
     await interaction.followUp({
-      embeds: [
-        new EmbedBuilder()
-          .setColor(BRAND_COLOR)
-          .setTitle(`${BRAND_NAME} | Tour — Part ${i + 1}`)
-          .addFields({ name: TOUR_STEPS[i].title, value: TOUR_STEPS[i].description })
-          .setFooter({ text: `Page ${i + 1} of ${TOUR_STEPS.length} • ${BRAND_NAME}` })
-          .setTimestamp()
-      ],
-      ephemeral: true
+      components: [c],
+      flags: [MessageFlags.IsComponentsV2, MessageFlags.Ephemeral]
     });
   }
 }

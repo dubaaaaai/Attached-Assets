@@ -1,6 +1,6 @@
-const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { PermissionFlagsBits } = require('discord.js');
 const db = require('../database');
-const { successEmbed, BRAND_COLOR, BRAND_NAME, ts } = require('../utils/embeds');
+const { successContainer, profileContainer, BRAND_NAME, ts, CV2, CV2_EPHEMERAL, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder } = require('../utils/embeds');
 
 const DANGEROUS_PERMS = [
   ['Administrator', PermissionFlagsBits.Administrator],
@@ -21,23 +21,25 @@ async function handleAudit(interaction) {
 
   const lines = [];
   for (const [, role] of guild.roles.cache) {
-    if (role.id === guild.id) continue; // skip @everyone
+    if (role.id === guild.id) continue;
     const found = DANGEROUS_PERMS.filter(([, flag]) => role.permissions.has(flag)).map(([name]) => name);
     if (found.length) {
       lines.push(`**${role.name}** (${role.members.size} members): ${found.join(', ')}`);
     }
   }
 
-  const embed = new EmbedBuilder()
-    .setColor(BRAND_COLOR)
-    .setTitle(`${BRAND_NAME} | Permission Audit`)
-    .setDescription(lines.length ? lines.join('\n').slice(0, 4000) : 'No dangerous permissions found. Server looks clean.')
-    .addFields({ name: 'Roles Scanned', value: `${guild.roles.cache.size}`, inline: true })
-    .addFields({ name: 'Risky Roles Found', value: `${lines.length}`, inline: true })
-    .setFooter({ text: BRAND_NAME })
-    .setTimestamp();
+  const desc = [
+    lines.length
+      ? lines.join('\n').slice(0, 3500)
+      : 'No dangerous permissions found. Server looks clean.',
+    '',
+    `**Roles Scanned:** ${guild.roles.cache.size} | **Risky Roles Found:** ${lines.length}`
+  ].join('\n');
 
-  return interaction.editReply({ embeds: [embed] });
+  return interaction.editReply({
+    components: [successContainer('Permission Audit', desc)],
+    flags: CV2
+  });
 }
 
 async function handleInspect(interaction) {
@@ -47,34 +49,31 @@ async function handleInspect(interaction) {
     SELECT * FROM incidents WHERE user_id = ? ORDER BY created_at DESC LIMIT 25
   `).all(user.id);
 
-  const embed = new EmbedBuilder()
-    .setColor(BRAND_COLOR)
-    .setTitle(`${BRAND_NAME} | Inspect — ${user.tag ?? user.username}`)
-    .setThumbnail(user.displayAvatarURL())
-    .setDescription(incidents.length
-      ? incidents.map(i => `**[${i.type}]** ${ts(i.created_at)}\n${i.details}\nBy: ${i.moderator}`).join('\n\n').slice(0, 4000)
-      : 'No incidents found for this user.'
-    )
-    .setFooter({ text: BRAND_NAME })
-    .setTimestamp();
+  const body = incidents.length
+    ? incidents.map(i => `**[${i.type}]** ${ts(i.created_at)}\n${i.details}\nBy: ${i.moderator}`).join('\n\n').slice(0, 3500)
+    : 'No incidents found for this user.';
 
-  return interaction.reply({ embeds: [embed], ephemeral: true });
+  return interaction.reply({
+    components: [profileContainer(
+      `${BRAND_NAME} | Inspect — ${user.tag ?? user.username}`,
+      body,
+      user.displayAvatarURL()
+    )],
+    flags: CV2_EPHEMERAL
+  });
 }
 
 async function handleIncidents(interaction) {
   const incidents = db.prepare('SELECT * FROM incidents ORDER BY created_at DESC LIMIT 25').all();
 
-  const embed = new EmbedBuilder()
-    .setColor(BRAND_COLOR)
-    .setTitle(`${BRAND_NAME} | Last 25 Incidents`)
-    .setDescription(incidents.length
-      ? incidents.map(i => `**[${i.type}]** ${ts(i.created_at)} — ${i.username ?? 'N/A'}\n${i.details}`).join('\n\n').slice(0, 4000)
-      : 'No incidents recorded yet.'
-    )
-    .setFooter({ text: BRAND_NAME })
-    .setTimestamp();
+  const body = incidents.length
+    ? incidents.map(i => `**[${i.type}]** ${ts(i.created_at)} — ${i.username ?? 'N/A'}\n${i.details}`).join('\n\n').slice(0, 3500)
+    : 'No incidents recorded yet.';
 
-  return interaction.reply({ embeds: [embed], ephemeral: true });
+  return interaction.reply({
+    components: [successContainer('Last 25 Incidents', body)],
+    flags: CV2_EPHEMERAL
+  });
 }
 
 async function handleHierarchyCheck(interaction) {
@@ -95,21 +94,20 @@ async function handleHierarchyCheck(interaction) {
     }
   }
 
-  // Check if bot has Administrator
   if (!botMember.permissions.has(PermissionFlagsBits.Administrator)) {
     issues.push('I do not have Administrator permission — some protection features may not work.');
   }
 
-  const embed = new EmbedBuilder()
-    .setColor(BRAND_COLOR)
-    .setTitle(`${BRAND_NAME} | Hierarchy Check`)
-    .setDescription(issues.length ? issues.join('\n').slice(0, 4000) : 'Role hierarchy looks safe. No issues detected.')
-    .addFields({ name: 'My Highest Role Position', value: `${botHighest}`, inline: true })
-    .addFields({ name: 'Issues Found', value: `${issues.length}`, inline: true })
-    .setFooter({ text: BRAND_NAME })
-    .setTimestamp();
+  const desc = [
+    issues.length ? issues.join('\n').slice(0, 3500) : 'Role hierarchy looks safe. No issues detected.',
+    '',
+    `**My Highest Role Position:** ${botHighest} | **Issues Found:** ${issues.length}`
+  ].join('\n');
 
-  return interaction.editReply({ embeds: [embed] });
+  return interaction.editReply({
+    components: [successContainer('Hierarchy Check', desc)],
+    flags: CV2
+  });
 }
 
 module.exports = { handleAudit, handleInspect, handleIncidents, handleHierarchyCheck };

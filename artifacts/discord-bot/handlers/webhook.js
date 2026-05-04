@@ -1,6 +1,6 @@
-const { EmbedBuilder, ChannelType } = require('discord.js');
+const { ChannelType, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags } = require('discord.js');
 const db = require('../database');
-const { successEmbed, errorEmbed, BRAND_COLOR, BRAND_NAME, ts } = require('../utils/embeds');
+const { successContainer, errorContainer, BRAND_NAME, ts, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 const { logModAction, recordIncident, getModLogsChannel } = require('../utils/logger');
 
 async function handleWebhook(interaction) {
@@ -20,22 +20,17 @@ async function handleWebhook(interaction) {
 
     const trusted = db.prepare('SELECT webhook_id FROM trusted_webhooks').all().map(r => r.webhook_id);
 
-    const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setTitle(`${BRAND_NAME} | Webhook List`)
-      .setFooter({ text: BRAND_NAME })
-      .setTimestamp();
+    const body = allWebhooks.length
+      ? allWebhooks.map(wh => {
+          const status = trusted.includes(wh.id) ? '✅ Trusted' : '⚠️ Untrusted';
+          return `**${wh.name}** (\`${wh.id}\`)\nChannel: <#${wh.channelId}> | ${status}`;
+        }).join('\n\n').slice(0, 3500)
+      : 'No webhooks found in this server.';
 
-    if (!allWebhooks.length) {
-      embed.setDescription('No webhooks found in this server.');
-    } else {
-      embed.setDescription(allWebhooks.map(wh => {
-        const status = trusted.includes(wh.id) ? '✅ Trusted' : '⚠️ Untrusted';
-        return `**${wh.name}** (ID: \`${wh.id}\`)\nChannel: <#${wh.channelId}> | ${status}`;
-      }).join('\n\n').slice(0, 4000));
-    }
-
-    return interaction.editReply({ embeds: [embed] });
+    return interaction.editReply({
+      components: [successContainer('Webhook List', body)],
+      flags: CV2
+    });
   }
 
   if (sub === 'trust') {
@@ -46,20 +41,25 @@ async function handleWebhook(interaction) {
     `).run(id, 'Unknown', 'Unknown', interaction.user.tag, Date.now());
 
     return interaction.reply({
-      embeds: [successEmbed('Webhook Trusted', `Webhook \`${id}\` has been added to the trusted list.`)],
-      ephemeral: true
+      components: [successContainer('Webhook Trusted',
+        `Webhook \`${id}\` has been added to the trusted list.`)],
+      flags: CV2_EPHEMERAL
     });
   }
 
   if (sub === 'untrust') {
     const id = interaction.options.getString('id');
     const row = db.prepare('SELECT * FROM trusted_webhooks WHERE webhook_id = ?').get(id);
-    if (!row) return interaction.reply({ embeds: [errorEmbed(`Webhook \`${id}\` is not on the trusted list.`)], ephemeral: true });
+    if (!row) return interaction.reply({
+      components: [errorContainer(`Webhook \`${id}\` is not on the trusted list.`)],
+      flags: CV2_EPHEMERAL
+    });
 
     db.prepare('DELETE FROM trusted_webhooks WHERE webhook_id = ?').run(id);
     return interaction.reply({
-      embeds: [successEmbed('Webhook Untrusted', `Webhook \`${id}\` has been removed from the trusted list.`)],
-      ephemeral: true
+      components: [successContainer('Webhook Untrusted',
+        `Webhook \`${id}\` has been removed from the trusted list.`)],
+      flags: CV2_EPHEMERAL
     });
   }
 }
@@ -83,19 +83,22 @@ async function handleWebhookUpdate(channel) {
 
       const modChan = await getModLogsChannel(guild);
       if (modChan) {
-        const embed = new EmbedBuilder()
-          .setColor(0xB71C1C)
-          .setTitle(`${BRAND_NAME} | Untrusted Webhook Deleted`)
-          .addFields(
-            { name: 'Webhook Name', value: hookName, inline: true },
-            { name: 'Webhook ID', value: hookId, inline: true },
-            { name: 'Channel', value: `<#${channel.id}>`, inline: true },
-            { name: 'Action', value: 'Auto-deleted (not on trusted list)' }
-          )
-          .setFooter({ text: BRAND_NAME })
-          .setTimestamp();
+        const c = new ContainerBuilder().setAccentColor(0xB71C1C);
+        c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | Untrusted Webhook Deleted`));
+        c.addSeparatorComponents(new SeparatorBuilder());
+        c.addTextDisplayComponents(new TextDisplayBuilder().setContent([
+          `**Webhook Name:** ${hookName}`,
+          `**Webhook ID:** \`${hookId}\``,
+          `**Channel:** <#${channel.id}>`,
+          `**Action:** Auto-deleted (not on trusted list)`
+        ].join('\n')));
+        c.addSeparatorComponents(new SeparatorBuilder());
+        c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${BRAND_NAME}`));
 
-        await modChan.send({ embeds: [embed] }).catch(() => {});
+        await modChan.send({
+          components: [c],
+          flags: [MessageFlags.IsComponentsV2]
+        }).catch(() => {});
       }
     }
   }

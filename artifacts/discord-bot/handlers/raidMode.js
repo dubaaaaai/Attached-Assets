@@ -1,6 +1,6 @@
-const { ChannelType, GuildVerificationLevel, EmbedBuilder } = require('discord.js');
+const { ChannelType, GuildVerificationLevel, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags } = require('discord.js');
 const db = require('../database');
-const { successEmbed, errorEmbed, BRAND_COLOR, BRAND_NAME } = require('../utils/embeds');
+const { successContainer, errorContainer, BRAND_COLOR, BRAND_NAME, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 const { logModAction, recordIncident, getModLogsChannel } = require('../utils/logger');
 
 const RAID_JOIN_THRESHOLD = 10;
@@ -11,14 +11,12 @@ async function enableRaidMode(guild, minutes, activatedBy) {
   db.prepare(`UPDATE raid_mode SET active=1, activated_at=?, duration_minutes=?, activated_by=? WHERE id=1`)
     .run(Date.now(), duration, activatedBy?.tag ?? 'System');
 
-  // Lock all text channels
   for (const [, channel] of guild.channels.cache) {
     if (channel.type === ChannelType.GuildText) {
       await channel.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: false }).catch(() => {});
     }
   }
 
-  // Raise verification level
   await guild.edit({ verificationLevel: GuildVerificationLevel.High }).catch(() => {});
 
   await logModAction(guild, {
@@ -30,7 +28,6 @@ async function enableRaidMode(guild, minutes, activatedBy) {
 
   recordIncident('RAID_MODE_ON', null, activatedBy, `Raid mode enabled for ${duration} minutes`);
 
-  // Auto-disable after duration
   setTimeout(() => disableRaidMode(guild, null), duration * 60_000);
 }
 
@@ -40,22 +37,15 @@ async function disableRaidMode(guild, activatedBy) {
 
   db.prepare(`UPDATE raid_mode SET active=0, activated_at=0, duration_minutes=30, activated_by=NULL WHERE id=1`).run();
 
-  // Unlock all text channels
   for (const [, channel] of guild.channels.cache) {
     if (channel.type === ChannelType.GuildText) {
       await channel.permissionOverwrites.edit(guild.roles.everyone, { SendMessages: null }).catch(() => {});
     }
   }
 
-  // Restore normal verification
   await guild.edit({ verificationLevel: GuildVerificationLevel.None }).catch(() => {});
 
-  await logModAction(guild, {
-    type: 'RAID MODE DISABLED',
-    moderator: activatedBy,
-    reason: 'Raid mode lifted'
-  });
-
+  await logModAction(guild, { type: 'RAID MODE DISABLED', moderator: activatedBy, reason: 'Raid mode lifted' });
   recordIncident('RAID_MODE_OFF', null, activatedBy, 'Raid mode disabled');
 }
 
@@ -68,18 +58,20 @@ async function checkAutoRaid(member) {
   db.prepare('DELETE FROM join_log WHERE joined_at < ?').run(cutoff);
 
   const recentJoins = db.prepare('SELECT COUNT(*) as cnt FROM join_log WHERE joined_at >= ?').get(cutoff);
-
   const raidRow = db.prepare('SELECT active FROM raid_mode WHERE id=1').get();
+
   if (!raidRow?.active && recentJoins.cnt >= RAID_JOIN_THRESHOLD) {
     const modChan = await getModLogsChannel(guild);
     if (modChan) {
-      const embed = new EmbedBuilder()
-        .setColor(BRAND_COLOR)
-        .setTitle(`${BRAND_NAME} | AUTO RAID DETECTED`)
-        .setDescription(`**${recentJoins.cnt} accounts joined within 60 seconds.**\nRaid mode has been automatically enabled.`)
-        .setTimestamp()
-        .setFooter({ text: BRAND_NAME });
-      await modChan.send({ embeds: [embed] }).catch(() => {});
+      const c = new ContainerBuilder().setAccentColor(0xB71C1C);
+      c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | AUTO RAID DETECTED`));
+      c.addSeparatorComponents(new SeparatorBuilder());
+      c.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+        `**${recentJoins.cnt} accounts joined within 60 seconds.**\nRaid mode has been automatically enabled.`
+      ));
+      c.addSeparatorComponents(new SeparatorBuilder());
+      c.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${BRAND_NAME}`));
+      await modChan.send({ components: [c], flags: [MessageFlags.IsComponentsV2] }).catch(() => {});
     }
     await enableRaidMode(guild, 30, null);
   }
@@ -93,31 +85,48 @@ async function handleRaidMode(interaction) {
     const minutes = interaction.options.getInteger('minutes') ?? 30;
     const row = db.prepare('SELECT active FROM raid_mode WHERE id=1').get();
     if (row?.active) {
-      return interaction.reply({ embeds: [errorEmbed('Raid mode is already active.')], ephemeral: true });
+      return interaction.reply({
+        components: [errorContainer('Raid mode is already active.')],
+        flags: CV2_EPHEMERAL
+      });
     }
     await interaction.deferReply({ ephemeral: true });
     await enableRaidMode(guild, minutes, interaction.user);
-    return interaction.editReply({ embeds: [successEmbed('Raid Mode Enabled', `Raid mode is now active for **${minutes} minutes**.\nAll channels locked, verification raised.`)] });
+    return interaction.editReply({
+      components: [successContainer('Raid Mode Enabled',
+        `Raid mode is now active for **${minutes} minutes**.\nAll channels locked, verification raised.`)],
+      flags: CV2
+    });
+  }
 
-  } else if (sub === 'off') {
+  if (sub === 'off') {
     const row = db.prepare('SELECT active FROM raid_mode WHERE id=1').get();
     if (!row?.active) {
-      return interaction.reply({ embeds: [errorEmbed('Raid mode is not currently active.')], ephemeral: true });
+      return interaction.reply({
+        components: [errorContainer('Raid mode is not currently active.')],
+        flags: CV2_EPHEMERAL
+      });
     }
     await interaction.deferReply({ ephemeral: true });
     await disableRaidMode(guild, interaction.user);
-    return interaction.editReply({ embeds: [successEmbed('Raid Mode Disabled', 'Channels unlocked, verification restored.')] });
+    return interaction.editReply({
+      components: [successContainer('Raid Mode Disabled', 'Channels unlocked, verification restored.')],
+      flags: CV2
+    });
+  }
 
-  } else if (sub === 'status') {
+  if (sub === 'status') {
     const row = db.prepare('SELECT * FROM raid_mode WHERE id=1').get();
-    const embed = successEmbed('Raid Mode Status', null)
-      .addFields(
-        { name: 'Status', value: row?.active ? 'ACTIVE' : 'Inactive', inline: true },
-        { name: 'Duration', value: row?.duration_minutes ? `${row.duration_minutes} min` : 'N/A', inline: true },
-        { name: 'Activated By', value: row?.activated_by ?? 'N/A', inline: true },
-        { name: 'Activated At', value: row?.active && row?.activated_at ? `<t:${Math.floor(row.activated_at / 1000)}:R>` : 'N/A', inline: true }
-      );
-    return interaction.reply({ embeds: [embed], ephemeral: true });
+    const body = [
+      `**Status:** ${row?.active ? '🔴 ACTIVE' : '🟢 Inactive'}`,
+      `**Duration:** ${row?.duration_minutes ? `${row.duration_minutes} min` : 'N/A'}`,
+      `**Activated By:** ${row?.activated_by ?? 'N/A'}`,
+      `**Activated At:** ${row?.active && row?.activated_at ? `<t:${Math.floor(row.activated_at / 1000)}:R>` : 'N/A'}`
+    ].join('\n');
+    return interaction.reply({
+      components: [successContainer('Raid Mode Status', body)],
+      flags: CV2_EPHEMERAL
+    });
   }
 }
 

@@ -1,6 +1,5 @@
-const { EmbedBuilder } = require('discord.js');
 const db = require('../database');
-const { successEmbed, errorEmbed, BRAND_COLOR, BRAND_NAME, ts } = require('../utils/embeds');
+const { successContainer, errorContainer, BRAND_NAME, ts, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 const { logModAction } = require('../utils/logger');
 
 async function handleTrust(interaction) {
@@ -9,7 +8,10 @@ async function handleTrust(interaction) {
   if (sub === 'add') {
     const bot = interaction.options.getUser('bot');
     if (!bot.bot) {
-      return interaction.reply({ embeds: [errorEmbed(`${bot.tag ?? bot.username} is not a bot.`)], ephemeral: true });
+      return interaction.reply({
+        components: [errorContainer(`${bot.tag ?? bot.username} is not a bot.`)],
+        flags: CV2_EPHEMERAL
+      });
     }
 
     db.prepare(`
@@ -25,32 +27,32 @@ async function handleTrust(interaction) {
     });
 
     return interaction.reply({
-      embeds: [successEmbed('Bot Trusted', `**${bot.tag ?? bot.username}** has been added to the trusted bots list.`)],
-      ephemeral: true
+      components: [successContainer('Bot Trusted',
+        `**${bot.tag ?? bot.username}** has been added to the trusted bots list.`)],
+      flags: CV2_EPHEMERAL
     });
   }
 
   if (sub === 'list') {
     const bots = db.prepare('SELECT * FROM trusted_bots ORDER BY added_at DESC').all();
+    const body = bots.length
+      ? bots.map(b => `• **${b.bot_name}** (\`${b.bot_id}\`)\n  Added by ${b.added_by} ${ts(b.added_at)}`).join('\n')
+      : 'No trusted bots configured.';
 
-    const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setTitle(`${BRAND_NAME} | Trusted Bots`)
-      .setDescription(bots.length
-        ? bots.map(b => `• **${b.bot_name}** (\`${b.bot_id}\`)\n  Added by ${b.added_by} ${ts(b.added_at)}`).join('\n')
-        : 'No trusted bots configured.'
-      )
-      .setFooter({ text: BRAND_NAME })
-      .setTimestamp();
-
-    return interaction.reply({ embeds: [embed], ephemeral: true });
+    return interaction.reply({
+      components: [successContainer('Trusted Bots', body)],
+      flags: CV2_EPHEMERAL
+    });
   }
 
   if (sub === 'remove') {
     const bot = interaction.options.getUser('bot');
     const row = db.prepare('SELECT * FROM trusted_bots WHERE bot_id = ?').get(bot.id);
     if (!row) {
-      return interaction.reply({ embeds: [errorEmbed(`${bot.tag ?? bot.username} is not on the trusted list.`)], ephemeral: true });
+      return interaction.reply({
+        components: [errorContainer(`${bot.tag ?? bot.username} is not on the trusted list.`)],
+        flags: CV2_EPHEMERAL
+      });
     }
 
     db.prepare('DELETE FROM trusted_bots WHERE bot_id = ?').run(bot.id);
@@ -63,8 +65,9 @@ async function handleTrust(interaction) {
     });
 
     return interaction.reply({
-      embeds: [successEmbed('Bot Removed', `**${bot.tag ?? bot.username}** has been removed from the trusted bots list.`)],
-      ephemeral: true
+      components: [successContainer('Bot Removed',
+        `**${bot.tag ?? bot.username}** has been removed from the trusted bots list.`)],
+      flags: CV2_EPHEMERAL
     });
   }
 }

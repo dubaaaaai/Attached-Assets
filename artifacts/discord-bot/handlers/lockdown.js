@@ -1,5 +1,5 @@
 const { ChannelType } = require('discord.js');
-const { successEmbed, errorEmbed } = require('../utils/embeds');
+const { successContainer, errorContainer, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 const { logModAction, recordIncident } = require('../utils/logger');
 
 async function handleLockdown(interaction) {
@@ -17,16 +17,13 @@ async function handleLockdown(interaction) {
       }
     }
 
-    await logModAction(guild, {
-      type: 'LOCKDOWN',
-      moderator: interaction.user,
-      reason: `${locked} channels locked`
-    });
-
+    await logModAction(guild, { type: 'LOCKDOWN', moderator: interaction.user, reason: `${locked} channels locked` });
     recordIncident('LOCKDOWN', null, interaction.user, `${locked} channels locked`);
 
     return interaction.editReply({
-      embeds: [successEmbed('Server Lockdown', `All **${locked}** text channels have been locked.\nSend Message permission removed from @everyone.`)]
+      components: [successContainer('Server Lockdown',
+        `All **${locked}** text channels have been locked.\nSend Message permission removed from @everyone.`)],
+      flags: CV2
     });
   }
 
@@ -41,16 +38,13 @@ async function handleLockdown(interaction) {
       }
     }
 
-    await logModAction(guild, {
-      type: 'UNLOCK',
-      moderator: interaction.user,
-      reason: `${unlocked} channels unlocked`
-    });
-
+    await logModAction(guild, { type: 'UNLOCK', moderator: interaction.user, reason: `${unlocked} channels unlocked` });
     recordIncident('UNLOCK', null, interaction.user, `${unlocked} channels unlocked`);
 
     return interaction.editReply({
-      embeds: [successEmbed('Server Unlocked', `All **${unlocked}** text channels have been unlocked.\nDefault permissions restored for @everyone.`)]
+      components: [successContainer('Server Unlocked',
+        `All **${unlocked}** text channels have been unlocked.\nDefault permissions restored for @everyone.`)],
+      flags: CV2
     });
   }
 }

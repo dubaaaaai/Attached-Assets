@@ -1,7 +1,6 @@
-const { EmbedBuilder } = require('discord.js');
 const { randomUUID } = require('crypto');
 const db = require('../database');
-const { successEmbed, errorEmbed, BRAND_COLOR, BRAND_NAME, ts } = require('../utils/embeds');
+const { successContainer, errorContainer, BRAND_NAME, ts, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 const { logModAction, recordIncident } = require('../utils/logger');
 
 async function createBackup(guild, moderator) {
@@ -70,63 +69,67 @@ async function handleBackup(interaction) {
     const result = await createBackup(guild, interaction.user);
     recordIncident('BACKUP_CREATED', null, interaction.user, `Backup ID: ${result.id}`);
     return interaction.editReply({
-      embeds: [successEmbed('Backup Created', `**Backup ID:** \`${result.id}\`\nRoles: ${result.roleCount} | Channels: ${result.channelCount}`)]
+      components: [successContainer('Backup Created',
+        `**Backup ID:** \`${result.id}\`\n**Roles:** ${result.roleCount} | **Channels:** ${result.channelCount}`)],
+      flags: CV2
     });
   }
 
   if (sub === 'list') {
     const backups = db.prepare('SELECT id, name, created_at, created_by, role_count, channel_count FROM backups ORDER BY created_at DESC').all();
-
-    const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setTitle(`${BRAND_NAME} | Server Backups`)
-      .setDescription(backups.length
-        ? backups.map(b => `**\`${b.id}\`** — ${ts(b.created_at)}\nBy: ${b.created_by} | Roles: ${b.role_count} | Channels: ${b.channel_count}`).join('\n\n').slice(0, 4000)
-        : 'No backups found. Use `/guard backup create` to make one.'
-      )
-      .setFooter({ text: BRAND_NAME })
-      .setTimestamp();
-
-    return interaction.reply({ embeds: [embed], ephemeral: true });
+    const body = backups.length
+      ? backups.map(b => `**\`${b.id}\`** — ${ts(b.created_at)}\nBy: ${b.created_by} | Roles: ${b.role_count} | Channels: ${b.channel_count}`).join('\n\n').slice(0, 3500)
+      : 'No backups found. Use `/guard backup create` to make one.';
+    return interaction.reply({
+      components: [successContainer('Server Backups', body)],
+      flags: CV2_EPHEMERAL
+    });
   }
 
   if (sub === 'info') {
     const id = interaction.options.getString('id').toUpperCase();
     const backup = db.prepare('SELECT * FROM backups WHERE id = ?').get(id);
-    if (!backup) return interaction.reply({ embeds: [errorEmbed(`No backup found with ID \`${id}\`.`)], ephemeral: true });
+    if (!backup) return interaction.reply({
+      components: [errorContainer(`No backup found with ID \`${id}\`.`)],
+      flags: CV2_EPHEMERAL
+    });
 
-    const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setTitle(`${BRAND_NAME} | Backup Info — ${backup.id}`)
-      .addFields(
-        { name: 'ID', value: backup.id, inline: true },
-        { name: 'Created', value: ts(backup.created_at), inline: true },
-        { name: 'Created By', value: backup.created_by, inline: true },
-        { name: 'Roles', value: `${backup.role_count}`, inline: true },
-        { name: 'Channels', value: `${backup.channel_count}`, inline: true }
-      )
-      .setFooter({ text: BRAND_NAME })
-      .setTimestamp();
+    const body = [
+      `**ID:** \`${backup.id}\``,
+      `**Created:** ${ts(backup.created_at)}`,
+      `**Created By:** ${backup.created_by}`,
+      `**Roles:** ${backup.role_count}`,
+      `**Channels:** ${backup.channel_count}`
+    ].join('\n');
 
-    return interaction.reply({ embeds: [embed], ephemeral: true });
+    return interaction.reply({
+      components: [successContainer(`Backup Info — ${backup.id}`, body)],
+      flags: CV2_EPHEMERAL
+    });
   }
 
   if (sub === 'delete') {
     const id = interaction.options.getString('id').toUpperCase();
     const backup = db.prepare('SELECT * FROM backups WHERE id = ?').get(id);
-    if (!backup) return interaction.reply({ embeds: [errorEmbed(`No backup found with ID \`${id}\`.`)], ephemeral: true });
+    if (!backup) return interaction.reply({
+      components: [errorContainer(`No backup found with ID \`${id}\`.`)],
+      flags: CV2_EPHEMERAL
+    });
 
     db.prepare('DELETE FROM backups WHERE id = ?').run(id);
     return interaction.reply({
-      embeds: [successEmbed('Backup Deleted', `Backup \`${id}\` has been permanently deleted.`)],
-      ephemeral: true
+      components: [successContainer('Backup Deleted', `Backup \`${id}\` has been permanently deleted.`)],
+      flags: CV2_EPHEMERAL
     });
   }
 
   if (sub === 'restore') {
     const id = interaction.options.getString('id').toUpperCase();
     const backup = db.prepare('SELECT * FROM backups WHERE id = ?').get(id);
-    if (!backup) return interaction.reply({ embeds: [errorEmbed(`No backup found with ID \`${id}\`.`)], ephemeral: true });
+    if (!backup) return interaction.reply({
+      components: [errorContainer(`No backup found with ID \`${id}\`.`)],
+      flags: CV2_EPHEMERAL
+    });
 
     await interaction.deferReply({ ephemeral: true });
 
@@ -134,7 +137,6 @@ async function handleBackup(interaction) {
     let restoredRoles = 0;
     let restoredChannels = 0;
 
-    // Additive role restore — only add missing roles (don't modify existing)
     const existingRoleNames = new Set(guild.roles.cache.map(r => r.name));
     for (const role of roles) {
       if (!existingRoleNames.has(role.name) && !role.managed) {
@@ -150,7 +152,6 @@ async function handleBackup(interaction) {
       }
     }
 
-    // Additive channel permission restore
     for (const chanData of channels) {
       const channel = guild.channels.cache.get(chanData.id);
       if (!channel) continue;
@@ -171,7 +172,9 @@ async function handleBackup(interaction) {
     });
 
     return interaction.editReply({
-      embeds: [successEmbed('Backup Restored', `Restored from backup \`${id}\`.\n+${restoredRoles} missing roles created\n${restoredChannels} channel permissions updated`)]
+      components: [successContainer('Backup Restored',
+        `Restored from backup \`${id}\`.\n**+${restoredRoles}** missing roles created\n**${restoredChannels}** channel permissions updated`)],
+      flags: CV2
     });
   }
 }

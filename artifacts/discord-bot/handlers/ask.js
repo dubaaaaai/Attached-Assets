@@ -1,18 +1,80 @@
-const { EmbedBuilder } = require('discord.js');
-const { BRAND_COLOR, BRAND_NAME } = require('../utils/embeds');
+const { ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags } = require('discord.js');
+const { BRAND_COLOR, BRAND_NAME, CV2 } = require('../utils/embeds');
 
 const SYSTEM_PROMPT =
   'You are a helpful assistant for Course Hub, a Discord server that sells a GFX Design course for $400 and a Bot Development course for $1,000. Answer questions clearly and concisely. If someone asks about the courses, explain what they offer and how to purchase them. Never break character.';
 
 const PREFIX = '-ask';
 
-function errorEmbed(description) {
-  return new EmbedBuilder()
-    .setColor(0xB71C1C)
-    .setTitle(`${BRAND_NAME} - AI Answer`)
-    .setDescription(description)
-    .setFooter({ text: BRAND_NAME })
-    .setTimestamp();
+const MODELS = [
+  'google/gemma-3-12b-it:free',
+  'google/gemma-3-4b-it:free',
+  'meta-llama/llama-3.2-3b-instruct:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+];
+
+function _sep()    { return new SeparatorBuilder(); }
+function _footer() { return new TextDisplayBuilder().setContent(`-# ${BRAND_NAME} • Powered by AI`); }
+
+function buildReply(question, answer) {
+  return new ContainerBuilder()
+    .setAccentColor(BRAND_COLOR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | AI Answer`))
+    .addSeparatorComponents(_sep())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Question**\n${question}`))
+    .addSeparatorComponents(_sep())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`**Answer**\n${answer}`))
+    .addSeparatorComponents(_sep())
+    .addTextDisplayComponents(_footer());
+}
+
+function buildError(description) {
+  return new ContainerBuilder()
+    .setAccentColor(0xB71C1C)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`## ${BRAND_NAME} | AI Answer`))
+    .addSeparatorComponents(_sep())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(description))
+    .addSeparatorComponents(_sep())
+    .addTextDisplayComponents(_footer());
+}
+
+async function callOpenRouter(question) {
+  for (const model of MODELS) {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: question }
+          ]
+        })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        console.warn(`[Ask] Model ${model} failed:`, data.error?.message ?? 'unknown error');
+        continue;
+      }
+
+      const answer = data.choices?.[0]?.message?.content;
+      if (!answer) {
+        console.warn(`[Ask] Model ${model} returned empty response`);
+        continue;
+      }
+
+      return answer;
+    } catch (err) {
+      console.warn(`[Ask] Model ${model} threw:`, err.message);
+    }
+  }
+  return null;
 }
 
 async function handleAskMessage(message) {
@@ -22,65 +84,32 @@ async function handleAskMessage(message) {
   const userQuestion = message.content.slice(PREFIX.length).trim();
 
   if (!userQuestion) {
-    const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setTitle(`${BRAND_NAME} - AI Answer`)
-      .setDescription('Please provide a question after `-ask`')
-      .setFooter({ text: BRAND_NAME })
-      .setTimestamp();
-    return message.channel.send({ embeds: [embed] });
+    return message.channel.send({
+      components: [buildError('Please provide a question after `-ask`')],
+      flags: CV2
+    });
   }
 
   await message.channel.sendTyping();
 
-  try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: 'meta-llama/llama-3.3-70b-instruct:free',
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userQuestion }
-        ]
-      })
+  const truncQ = userQuestion.length > 1024 ? userQuestion.slice(0, 1021) + '...' : userQuestion;
+
+  const answer = await callOpenRouter(userQuestion);
+
+  if (!answer) {
+    console.error('[Ask] All models failed or returned empty responses.');
+    return message.channel.send({
+      components: [buildError('Something went wrong. Please try again later.')],
+      flags: CV2
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      console.error('[Ask] OpenRouter API error:', data);
-      return message.channel.send({ embeds: [errorEmbed('Something went wrong. Please try again later.')] });
-    }
-
-    const answer = data.choices?.[0]?.message?.content;
-    if (!answer) {
-      console.error('[Ask] Empty response from OpenRouter:', data);
-      return message.channel.send({ embeds: [errorEmbed('Something went wrong. Please try again later.')] });
-    }
-
-    const truncatedQuestion = userQuestion.length > 1024 ? userQuestion.slice(0, 1021) + '...' : userQuestion;
-    const truncatedAnswer = answer.length > 1024 ? answer.slice(0, 1021) + '...' : answer;
-
-    const embed = new EmbedBuilder()
-      .setColor(BRAND_COLOR)
-      .setTitle(`${BRAND_NAME} - AI Answer`)
-      .addFields(
-        { name: 'Question', value: truncatedQuestion },
-        { name: 'Answer', value: truncatedAnswer }
-      )
-      .setFooter({ text: `${BRAND_NAME} • Powered by Llama 3.3` })
-      .setTimestamp();
-
-    return message.channel.send({ embeds: [embed] });
-
-  } catch (err) {
-    console.error('[Ask] Error calling OpenRouter API:', err);
-    return message.channel.send({ embeds: [errorEmbed('Something went wrong. Please try again later.')] });
   }
+
+  const truncA = answer.length > 2000 ? answer.slice(0, 1997) + '...' : answer;
+
+  return message.channel.send({
+    components: [buildReply(truncQ, truncA)],
+    flags: CV2
+  });
 }
 
 module.exports = { handleAskMessage };

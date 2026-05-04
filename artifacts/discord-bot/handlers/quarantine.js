@@ -1,4 +1,4 @@
-const { successEmbed, errorEmbed } = require('../utils/embeds');
+const { successContainer, errorContainer, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 const { logModAction, recordIncident, recordModAction } = require('../utils/logger');
 
 async function handleQuarantine(interaction) {
@@ -11,21 +11,21 @@ async function handleQuarantine(interaction) {
   try {
     await guild.members.ban(user.id, { reason: `[Course Hub Guard] Quarantine: ${reason}` });
   } catch (err) {
-    return interaction.editReply({ embeds: [errorEmbed(`Failed to ban **${user.tag ?? user.username}**: ${err.message}`)] });
+    return interaction.editReply({
+      components: [errorContainer(`Failed to ban **${user.tag ?? user.username}**: ${err.message}`)],
+      flags: CV2
+    });
   }
 
   recordModAction('QUARANTINE', user, interaction.user, reason);
   recordIncident('QUARANTINE', user, interaction.user, reason);
 
-  await logModAction(guild, {
-    type: 'QUARANTINE (BAN)',
-    user,
-    moderator: interaction.user,
-    reason
-  });
+  await logModAction(guild, { type: 'QUARANTINE (BAN)', user, moderator: interaction.user, reason });
 
   return interaction.editReply({
-    embeds: [successEmbed('User Quarantined', `**${user.tag ?? user.username}** (${user.id}) has been banned.\n**Reason:** ${reason}`)]
+    components: [successContainer('User Quarantined',
+      `**${user.tag ?? user.username}** (${user.id}) has been banned.\n**Reason:** ${reason}`)],
+    flags: CV2
   });
 }
 
