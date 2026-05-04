@@ -1,0 +1,82 @@
+Here's the cleaned-up version with all emojis removed:
+
+Replit Prompt:
+
+Build me a Discord protection bot in Node.js using discord.js v14 for a server called "Course Hub" — a community that sells courses (GFX Design for $400, Bot Development for $1,000). The bot should be named Course Hub Guard and have a red/dark theme presence.
+Core Protection Features (inspired by Cerberus):
+Raid Protection
+
+/guard raid-mode on [minutes] — locks all channels, blocks new joins during a raid (default 30 min)
+/guard raid-mode off — disables raid mode
+/guard raid-mode status — shows current state
+Auto-detect raid: if 10+ accounts join within 60 seconds, trigger raid mode automatically and alert mods
+
+Known Raider / Watchlist
+
+/guard watchlist add [user] [reason] — flag a user as a known raider/threat
+/guard watchlist remove [user] — remove from list
+/guard watchlist check [user] — check if a user is flagged
+On join, auto-check against watchlist and DM mods if flagged with an embed showing: username, ID, reason, who added them, and a "Ban" button
+
+Lockdown
+
+/guard lockdown — immediately removes Send Message permission from @everyone in all channels
+/guard unlock — restores default channel permissions
+
+Quarantine
+
+/guard quarantine [user] [reason] — immediately bans a user with a reason logged
+
+Moderation Tools
+
+/guard mod warn [user] [reason] — warns a user, DMs them
+/guard mod history [user] — shows all warnings, notes, bans for a user
+/guard mod note [user] [note] — saves a private staff note (not visible to user)
+/guard mod ban-history [user] — shows ban/kick history
+/guard mod action-log [user] — shows all mod actions involving a user
+
+Audit & Inspect
+
+/guard audit — scans all roles for dangerous permissions (Admin, Manage Server, etc.) and reports them
+/guard inspect [user] — shows recent bot incidents involving that member
+/guard incidents — lists the last 25 server incidents
+/guard hierarchy-check — validates the role hierarchy is safe
+
+Webhook Security
+
+/guard webhook list — lists all webhooks with trusted/untrusted status
+/guard webhook trust [id] — marks a webhook as trusted
+/guard webhook untrust [id] — removes from trusted list
+Auto-delete any new webhook that isn't on the trusted allowlist and alert mods
+
+Bot Trust List
+
+/guard trust add [bot] — add a bot to the trusted allowlist
+/guard trust list — list trusted bots
+/guard trust remove [bot] — remove from allowlist
+
+Backup System
+
+/guard backup list — show all server backups
+/guard backup info [id] — show details of a specific backup
+/guard backup delete [id] — delete a backup
+/guard backup restore [id] — restore roles/channels from backup (additive, non-destructive)
+
+Course Hub Specific Features:
+
+On any new member join, send a welcome embed to a #welcome channel mentioning the GFX Course ($400) and Bot Course ($1,000) with a link to purchase
+/guard help — shows all commands in a branded Course Hub Guard embed with red accent color
+/guard tour — interactive walkthrough of all bot features for new mods
+All mod actions should log to a #mod-logs channel in a clean red/dark embed format
+All embeds should use the Course Hub branding: title prefix "Course Hub Guard", red color #E53935
+
+Tech Stack:
+
+Node.js + discord.js v14
+SQLite (via better-sqlite3) for storing watchlists, warnings, notes, backups
+Slash commands registered globally
+.env file for BOT_TOKEN and CLIENT_ID
+A clean index.js entry point with modular command files in a /commands folder
+Include a README.md explaining setup, invite link generation, and required bot permissions (Ban Members, Manage Channels, Manage Webhooks, View Audit Log, Manage Roles)
+
+
