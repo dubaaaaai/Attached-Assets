@@ -1,5 +1,4 @@
 const { EmbedBuilder } = require('discord.js');
-const fetch = require('node-fetch');
 const { BRAND_COLOR, BRAND_NAME } = require('../utils/embeds');
 
 const SYSTEM_PROMPT =
