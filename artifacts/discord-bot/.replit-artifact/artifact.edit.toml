@@ -1,0 +1,17 @@
+kind = "api"
+title = "Discord Bot: Course Hub Guard"
+version = "1.0.0"
+
+[[services]]
+name = "Discord Bot"
+
+[services.development]
+run = "pnpm --filter @workspace/discord-bot run start"
+
+[services.production]
+
+[services.production.run]
+args = ["node", "--no-warnings", "artifacts/discord-bot/index.js"]
+
+[services.production.run.env]
+NODE_ENV = "production"
