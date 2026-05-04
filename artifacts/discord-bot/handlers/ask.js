@@ -22,7 +22,6 @@ async function handleAskMessage(message) {
 
   const userQuestion = message.content.slice(PREFIX.length).trim();
 
-  // No question provided
   if (!userQuestion) {
     const embed = new EmbedBuilder()
       .setColor(BRAND_COLOR)
@@ -33,7 +32,6 @@ async function handleAskMessage(message) {
     return message.channel.send({ embeds: [embed] });
   }
 
-  // Show typing indicator while processing
   await message.channel.sendTyping();
 
   try {
@@ -65,7 +63,6 @@ async function handleAskMessage(message) {
       return message.channel.send({ embeds: [errorEmbed('Something went wrong. Please try again later.')] });
     }
 
-    // Truncate to Discord embed field limit (1024 chars)
     const truncatedQuestion = userQuestion.length > 1024 ? userQuestion.slice(0, 1021) + '...' : userQuestion;
     const truncatedAnswer = answer.length > 1024 ? answer.slice(0, 1021) + '...' : answer;
 

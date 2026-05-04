@@ -22,6 +22,7 @@ const { handleWebhook, handleWebhookUpdate } = require('./handlers/webhook');
 const { handleTrust } = require('./handlers/trust');
 const { handleBackup } = require('./handlers/backup');
 const { handleHelp, handleTour } = require('./handlers/help');
+const { handleAskMessage } = require('./handlers/ask');
 
 // ── Client setup ─────────────────────────────────────────────────────────────
 const client = new Client({
@@ -31,6 +32,7 @@ const client = new Client({
     GatewayIntentBits.GuildModeration,
     GatewayIntentBits.GuildWebhooks,
     GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
     GatewayIntentBits.DirectMessages,
   ],
   partials: [Partials.Channel, Partials.Message]
@@ -99,6 +101,11 @@ client.on('guildMemberAdd', async (member) => {
 
     await welcomeChannel.send({ content: `Welcome, ${user}!`, embeds: [embed] }).catch(() => {});
   }
+});
+
+// ── Prefix command: -ask ──────────────────────────────────────────────────────
+client.on('messageCreate', async (message) => {
+  await handleAskMessage(message);
 });
 
 // ── Webhook security ──────────────────────────────────────────────────────────
