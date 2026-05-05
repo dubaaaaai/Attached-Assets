@@ -2,32 +2,12 @@ const {
   ModalBuilder, TextInputBuilder, TextInputStyle,
   ActionRowBuilder, ButtonBuilder, ButtonStyle,
   ContainerBuilder, TextDisplayBuilder, SeparatorBuilder,
-  SectionBuilder, ThumbnailBuilder,
   AttachmentBuilder, ChannelType, PermissionFlagsBits, MessageFlags
 } = require('discord.js');
 const db = require('../database');
 const { successContainer, errorContainer, BRAND_COLOR, BRAND_NAME, CV2, CV2_EPHEMERAL } = require('../utils/embeds');
 
 const TICKET_CATEGORY_ID = '1500518780495859953';
-
-const SERVER_RULES =
-  '**Course Hub | Server Rules**\n\n' +
-  '1. No NSFW or slurs of any kind\n' +
-  '2. Listen to staff the first time, every time\n' +
-  '3. Be respectful — no drama, no politics, no homophobia\n\n' +
-  'Failure to follow these rules may result in a warning or ban.';
-
-const PRICING_TOS =
-  '**Course Hub | Pricing & Terms of Service**\n\n' +
-  '**🎨 GFX Design Course** — R$400\n' +
-  '**🤖 Bot Development Course** — R$1,000\n\n' +
-  '**Terms of Service:**\n' +
-  '• All sales are final — no refunds after course access is granted\n' +
-  '• You may not redistribute, resell, or share course content\n' +
-  '• Payment must be completed in full before access is granted\n' +
-  '• Course Hub reserves the right to revoke access for ToS violations\n' +
-  '• By purchasing, you agree to abide by Course Hub server rules\n\n' +
-  'Payment is made via Roblox (Robux). A staff member will guide you through the process.';
 
 function findSupportRole(guild) {
   const priorities = ['support team', 'support', 'staff', 'management', 'moderator', 'mod', 'admin'];
@@ -44,7 +24,7 @@ function sanitizeName(username) {
   return username.toLowerCase().replace(/[^a-z0-9]/g, '-').slice(0, 20).replace(/-+$/, '');
 }
 
-function ticketControls(channelId) {
+function controlsRow(channelId) {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId(`ch_claim_${channelId}`)
@@ -57,6 +37,46 @@ function ticketControls(channelId) {
       .setStyle(ButtonStyle.Danger)
       .setEmoji('🔒')
   );
+}
+
+function buildRulesDM() {
+  return new ContainerBuilder()
+    .setAccentColor(BRAND_COLOR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Course Hub | Server Rules'))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '**1.** No NSFW or slurs of any kind\n' +
+      '**2.** Listen to staff the first time, every time\n' +
+      '**3.** Be respectful — no drama, no politics, no homophobia\n\n' +
+      'Failure to follow these rules may result in a warning or ban.'
+    ))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub • A support agent will be with you shortly'));
+}
+
+function buildTosDM() {
+  return new ContainerBuilder()
+    .setAccentColor(BRAND_COLOR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Course Hub | Pricing & Terms of Service'))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '**🎨 GFX Design Course** — R$400\n' +
+      '**🤖 Bot Development Course** — R$1,000'
+    ))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      '**Terms of Service:**\n' +
+      '• All sales are final — no refunds after course access is granted\n' +
+      '• You may not redistribute, resell, or share course content\n' +
+      '• Payment must be completed in full before access is granted\n' +
+      '• Course Hub reserves the right to revoke access for ToS violations\n' +
+      '• By purchasing, you agree to abide by Course Hub server rules'
+    ))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      'Payment is made via Roblox (Robux). A staff member will guide you through the process.\n\n' +
+      '-# Course Hub • A staff member will be with you shortly'
+    ));
 }
 
 // ── Support button → show modal ───────────────────────────────────────────────
@@ -167,7 +187,6 @@ async function handleSupportModalSubmit(interaction) {
       ]
     });
   } catch (err) {
-    console.error('[Tickets] Failed to create support channel:', err.message);
     return interaction.editReply({
       components: [errorContainer(`Failed to create ticket channel: ${err.message}`)],
       flags: CV2
@@ -181,25 +200,33 @@ async function handleSupportModalSubmit(interaction) {
 
   const container = new ContainerBuilder()
     .setAccentColor(BRAND_COLOR)
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Course Hub | Support Ticket'))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## 🎫 Course Hub | Support Ticket'))
     .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `**Opened by:** ${user}\n` +
-      `**Reason:** ${reason}\n\n` +
-      'A staff member will be with you shortly. Please be patient.'
+      `**Reason:** ${reason}`
     ))
     .addSeparatorComponents(new SeparatorBuilder())
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub • Use the buttons below to manage this ticket'));
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      'A staff member will be with you shortly. Please be patient and do not ping staff repeatedly.'
+    ))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addActionRowComponents(controlsRow(channel.id))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub • Support Ticket'));
 
   const pingContent = `${user}${supportRole ? ` ${supportRole}` : ''}`;
 
   await channel.send({
     content: pingContent,
-    components: [container, ticketControls(channel.id)],
+    components: [container],
     flags: [MessageFlags.IsComponentsV2]
   }).catch(() => {});
 
-  await user.send({ content: SERVER_RULES }).catch(() => {});
+  await user.send({
+    components: [buildRulesDM()],
+    flags: [MessageFlags.IsComponentsV2]
+  }).catch(() => {});
 
   return interaction.editReply({
     components: [successContainer('Ticket Opened', `Your support ticket has been created: ${channel}`)],
@@ -238,7 +265,6 @@ async function handleOrderModalSubmit(interaction, courseType) {
       ]
     });
   } catch (err) {
-    console.error('[Tickets] Failed to create order channel:', err.message);
     return interaction.editReply({
       components: [errorContainer(`Failed to create order channel: ${err.message}`)],
       flags: CV2
@@ -252,26 +278,35 @@ async function handleOrderModalSubmit(interaction, courseType) {
 
   const container = new ContainerBuilder()
     .setAccentColor(BRAND_COLOR)
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Course Hub | Order'))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## 🛒 Course Hub | Order'))
     .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
       `**Customer:** ${user}\n` +
-      `**Course:** ${course}\n` +
-      (details ? `**Additional Details:** ${details}\n` : '') +
-      '\nA staff member will assist you with your order shortly. Please have your payment ready.'
+      `**Course:** ${course}` +
+      (details ? `\n**Additional Details:** ${details}` : '')
     ))
     .addSeparatorComponents(new SeparatorBuilder())
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub • Use the buttons below to manage this order'));
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      'A staff member will assist you with your order shortly. Please have your payment ready.\n' +
+      'Our Pricing & Terms of Service have been sent to you via private message.'
+    ))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addActionRowComponents(controlsRow(channel.id))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub • Order Ticket'));
 
   const pingContent = `${user}${supportRole ? ` ${supportRole}` : ''}`;
 
   await channel.send({
     content: pingContent,
-    components: [container, ticketControls(channel.id)],
+    components: [container],
     flags: [MessageFlags.IsComponentsV2]
   }).catch(() => {});
 
-  await user.send({ content: PRICING_TOS }).catch(() => {});
+  await user.send({
+    components: [buildTosDM()],
+    flags: [MessageFlags.IsComponentsV2]
+  }).catch(() => {});
 
   return interaction.editReply({
     components: [successContainer('Order Opened', `Your order channel has been created: ${channel}`)],
@@ -299,17 +334,16 @@ async function handleClaimTicket(interaction, channelId) {
   db.prepare('UPDATE tickets SET claimed_by = ?, claimed_by_id = ? WHERE channel_id = ?')
     .run(interaction.user.tag, interaction.user.id, channelId);
 
-  const c = new ContainerBuilder()
+  const claimed = new ContainerBuilder()
     .setAccentColor(0x2ECC71)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## ✅ Course Hub | Ticket Claimed'))
+    .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `## ✅ Ticket Claimed\n${interaction.user} has claimed this ticket and will be assisting you.`
+      `**Claimed by:** ${interaction.user}\n\n` +
+      `${interaction.user} is now assisting you. Please describe your issue and wait for a response.`
     ))
     .addSeparatorComponents(new SeparatorBuilder())
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub'));
-
-  await interaction.update({
-    components: [
-      c,
+    .addActionRowComponents(
       new ActionRowBuilder().addComponents(
         new ButtonBuilder()
           .setCustomId(`ch_claim_${channelId}`)
@@ -323,7 +357,12 @@ async function handleClaimTicket(interaction, channelId) {
           .setStyle(ButtonStyle.Danger)
           .setEmoji('🔒')
       )
-    ],
+    )
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub'));
+
+  await interaction.update({
+    components: [claimed],
     flags: [MessageFlags.IsComponentsV2]
   });
 }
@@ -335,7 +374,6 @@ async function handleCloseTicket(interaction, channelId) {
 
   await interaction.deferUpdate();
 
-  // Collect messages for transcript
   let messages = [];
   try {
     const fetched = await channel.messages.fetch({ limit: 100 });
@@ -347,7 +385,7 @@ async function handleCloseTicket(interaction, channelId) {
       attachments: [...m.attachments.values()].map(a => a.url)
     }));
   } catch (err) {
-    console.error('[Tickets] Failed to fetch messages for transcript:', err.message);
+    // continue without messages
   }
 
   const transcript = {
@@ -369,27 +407,40 @@ async function handleCloseTicket(interaction, channelId) {
   const buffer = Buffer.from(JSON.stringify(transcript, null, 2), 'utf-8');
   const attachment = new AttachmentBuilder(buffer, { name: `transcript-${channel.name}.json` });
 
-  // DM transcript to ticket creator
   if (ticket?.user_id) {
     try {
       const opener = await interaction.client.users.fetch(ticket.user_id);
+      const transcriptContainer = new ContainerBuilder()
+        .setAccentColor(0xB71C1C)
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Course Hub | Ticket Closed'))
+        .addSeparatorComponents(new SeparatorBuilder())
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(
+          `Your **${ticket.type}** ticket in **Course Hub** has been closed by **${interaction.user.tag}**.\n\n` +
+          'Your full conversation transcript is attached below.'
+        ))
+        .addSeparatorComponents(new SeparatorBuilder())
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub • Thank you for using our services'));
+
       await opener.send({
-        content: `**Course Hub | Ticket Closed**\nYour ${ticket.type} ticket in **Course Hub** has been closed. Here is your transcript:`,
-        files: [attachment]
+        components: [transcriptContainer],
+        files: [attachment],
+        flags: [MessageFlags.IsComponentsV2]
       });
     } catch (err) {
-      console.error('[Tickets] Failed to DM transcript:', err.message);
+      // DMs disabled — skip silently
     }
   }
 
-  // Mark closed in DB
   db.prepare("UPDATE tickets SET status = 'closed' WHERE channel_id = ?").run(channelId);
 
-  // Post closing notice then delete channel
   const closing = new ContainerBuilder()
     .setAccentColor(0xB71C1C)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## 🔒 Course Hub | Ticket Closed'))
+    .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      `## 🔒 Ticket Closed\nClosed by ${interaction.user}. This channel will be deleted in 5 seconds.\nA transcript has been sent to the ticket owner.`
+      `Closed by ${interaction.user}.\n\n` +
+      'A transcript has been sent to the ticket owner via private message.\n' +
+      'This channel will be deleted in **5 seconds**.'
     ))
     .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Course Hub'));
