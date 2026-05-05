@@ -1,4 +1,4 @@
-const { EmbedBuilder, ChannelType } = require('discord.js');
+const { ChannelType, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, MessageFlags } = require('discord.js');
 const { BRAND_COLOR, BRAND_NAME } = require('./embeds');
 const db = require('../database');
 
@@ -13,32 +13,27 @@ async function logModAction(guild, options) {
   const channel = await getModLogsChannel(guild);
   if (!channel) return;
 
-  const embed = new EmbedBuilder()
-    .setColor(BRAND_COLOR)
-    .setTitle(`${BRAND_NAME} | ${type}`)
-    .setTimestamp()
-    .setFooter({ text: BRAND_NAME });
+  const lines = [`## ${BRAND_NAME} | ${type}`];
 
-  if (user) {
-    embed.addFields(
-      { name: 'User', value: `${user.tag ?? user.username} (${user.id})`, inline: true }
-    );
-  }
-  if (moderator) {
-    embed.addFields(
-      { name: 'Moderator', value: `${moderator.tag ?? moderator.username} (${moderator.id})`, inline: true }
-    );
-  }
-  if (reason) {
-    embed.addFields({ name: 'Reason', value: reason });
-  }
+  if (user)      lines.push(`**User:** ${user.tag ?? user.username} (\`${user.id}\`)`);
+  if (moderator) lines.push(`**Moderator:** ${moderator.tag ?? moderator.username} (\`${moderator.id}\`)`);
+  if (reason)    lines.push(`**Reason:** ${reason}`);
   if (extra) {
     for (const [name, value] of Object.entries(extra)) {
-      embed.addFields({ name, value: String(value) });
+      lines.push(`**${name}:** ${value}`);
     }
   }
 
-  await channel.send({ embeds: [embed] }).catch(() => {});
+  const c = new ContainerBuilder()
+    .setAccentColor(BRAND_COLOR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${BRAND_NAME}`));
+
+  await channel.send({
+    components: [c],
+    flags: [MessageFlags.IsComponentsV2]
+  }).catch(() => {});
 }
 
 function recordIncident(type, user, moderator, details) {

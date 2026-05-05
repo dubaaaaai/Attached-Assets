@@ -100,6 +100,20 @@ db.exec(`
 
   INSERT OR IGNORE INTO raid_mode (id, active, activated_at, duration_minutes, activated_by)
   VALUES (1, 0, 0, 30, NULL);
+
+  CREATE TABLE IF NOT EXISTS tickets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel_id TEXT UNIQUE,
+    user_id TEXT,
+    username TEXT,
+    reason TEXT,
+    type TEXT DEFAULT 'support',
+    course TEXT,
+    claimed_by TEXT,
+    claimed_by_id TEXT,
+    created_at INTEGER,
+    status TEXT DEFAULT 'open'
+  );
 `);
 
 module.exports = db;

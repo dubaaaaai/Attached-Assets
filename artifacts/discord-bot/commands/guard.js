@@ -39,6 +39,17 @@ const data = new SlashCommandBuilder()
     sub.setName('tour').setDescription('Interactive walkthrough of all bot features')
   )
 
+  // ── setup group ────────────────────────────────────────────────────────────
+  .addSubcommandGroup(group =>
+    group.setName('setup').setDescription('Post server panels and information embeds')
+      .addSubcommand(sub =>
+        sub.setName('info').setDescription('Post the welcome/info panel to the info channel')
+      )
+      .addSubcommand(sub =>
+        sub.setName('courses').setDescription('Post the courses & pricing panel to the courses channel')
+      )
+  )
+
   // ── raid-mode group ────────────────────────────────────────────────────────
   .addSubcommandGroup(group =>
     group.setName('raid-mode').setDescription('Raid mode controls')

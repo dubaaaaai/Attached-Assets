@@ -1,0 +1,42 @@
+Update the existing Discord bot for a server called Course Hub. Make the following changes only, do not touch anything else:
+Welcome/Info Message (send to channel ID 1500484880281239722):
+
+Remove the banner image entirely
+Rebrand everything from ".host" to "Course Hub"
+Remove the "Roblox Group" and "Website" buttons
+Replace them with a "Pricing" button and a "Courses" button that both link to channel 1500485422093172848
+Keep the "Support" button which opens a ticket
+Use Discord Components V2 embeds, no banners
+
+Support Ticket System (ticket category ID 1500518780495859953):
+
+When someone clicks Support, ask them why they need support using a modal before creating the ticket
+Create the ticket in category 1500518780495859953
+Ping the person who opened the ticket and the support team role inside the ticket channel
+Send the person who opened the ticket a private DM containing the server rules: No NSFW/Slurs, Listen to staff the first time, Be respectful no drama no politics no homophobia
+When the ticket is closed, generate a transcript as a .json file and DM it to the person who opened the ticket
+Show a Claim and Close button inside the ticket
+
+Open Order System:
+
+Same as the ticket system but with different text suited for placing a course order
+When someone clicks Open Order, ask what course they are interested in before creating the channel
+Create the order channel in category 1500518780495859953
+Ping the person and the support team in the order channel
+Send the person a DM with pricing info and Terms of Service
+When the order is closed, generate a transcript as a .json file and DM it to the person
+
+Course/Services System (channel ID 1500485422093172848):
+
+Display available courses using Components V2 embeds
+GFX Design Course — R$400
+Bot Development Course — R$1,000
+Each course should have a "Purchase" button that opens an order ticket
+
+General:
+
+All embeds must use Discord Components V2
+No banners or images in any embeds
+Server name throughout is "Course Hub"
+Currency is Robux, displayed as R$ not $
+Do not change any other existing functionality
