@@ -100,7 +100,7 @@ client.on('guildMemberAdd', async (member) => {
     c.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       '**GFX Design Course — R$400**\nMaster professional graphic design from scratch. Perfect for beginners and creatives.\n\n' +
       '**Bot Development Course — R$1,000**\nBuild powerful Discord bots with Node.js and discord.js v14. Full source code included.\n\n' +
-      '**Purchase a Course**\nOpen a ticket or DM a staff member to get started today!'
+      '**Purchase a Course**\nBrowse our courses and buy yours here: <#1500485422093172848>'
     ));
 
     c.addSeparatorComponents(new SeparatorBuilder());
